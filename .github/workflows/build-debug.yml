@@ -1,4 +1,4 @@
-name: Build Debug APK (Spotify Package)
+name: Build Release APK (Spotify Package)
 
 on:
   workflow_dispatch:
@@ -19,22 +19,36 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
-      - name: Write local.properties
-        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Generate signing key and local.properties
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/local.jks" \
+            -storepass android -keypass android -alias localkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=LocalBuild,O=Local,C=US"
+          cat > "$RUNNER_TEMP/signing.properties" <<PROP
+          storeFile=$RUNNER_TEMP/local.jks
+          storePassword=android
+          keyAlias=localkey
+          keyPassword=android
+          PROP
+          {
+            echo "sdk.dir=$ANDROID_HOME"
+            echo "limusic.signing=$RUNNER_TEMP/signing.properties"
+          } > local.properties
 
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Build Debug APK
+      - name: Build Release APK
         run: >
           ./gradlew --no-daemon
           -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
           -Pkotlin.daemon.jvmargs=-Xmx2g
-          :androidApp:assembleDebug
+          :androidApp:assembleRelease
 
-      - name: Upload APK
+      - name: Upload Release APKs
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: limusic-spotify-debug-apk
-          path: androidApp/build/outputs/apk/debug/*.apk
+          name: limusic-spotify-release-apk
+          path: androidApp/build/outputs/apk/release/*.apk
           retention-days: 7
