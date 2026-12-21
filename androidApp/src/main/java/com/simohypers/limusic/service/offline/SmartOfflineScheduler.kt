@@ -41,6 +41,22 @@ class SmartOfflineScheduler(
         }
     }
 
+    suspend fun observeSyncNow() {
+        var firstEmission = true
+        dataStoreManager.getString(SmartOfflineConfig.KEY_SYNC_NOW_NONCE).distinctUntilChanged().collect { nonce ->
+            if (firstEmission) {
+                firstEmission = false
+                return@collect
+            }
+            if (!nonce.isNullOrBlank()) {
+                val settings = SmartOfflineConfig.read(dataStoreManager)
+                if (settings.enabled) {
+                    runNow(context, wifiOnly = settings.wifiOnly, chargingOnly = settings.chargingOnly)
+                }
+            }
+        }
+    }
+
     private fun buildConstraints(wifiOnly: Boolean, chargingOnly: Boolean): Constraints =
         Constraints.Builder()
             .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)

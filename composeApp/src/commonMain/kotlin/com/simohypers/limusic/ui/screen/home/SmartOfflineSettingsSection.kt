@@ -38,6 +38,8 @@ private const val KEY_CHARGING_ONLY = "smart_offline_charging_only"
 private const val KEY_QUEUE_PREFETCH = "smart_offline_queue_prefetch"
 private const val KEY_MANAGED_IDS = "smart_offline_managed_ids"
 private const val KEY_LAST_SYNC_COUNT = "smart_offline_last_sync_count"
+private const val KEY_LIVE_LYRICS = "smart_offline_live_lyrics"
+private const val KEY_SYNC_NOW_NONCE = "smart_offline_sync_now_nonce"
 
 @Composable
 internal fun SmartOfflineSettingsSection() {
@@ -53,6 +55,7 @@ internal fun SmartOfflineSettingsSection() {
     val chargingRaw by dataStore.getString(KEY_CHARGING_ONLY).collectAsStateWithLifecycle(initialValue = null)
     val prefetchRaw by dataStore.getString(KEY_QUEUE_PREFETCH).collectAsStateWithLifecycle(initialValue = DataStoreManager.TRUE)
     val readyRaw by dataStore.getString(KEY_LAST_SYNC_COUNT).collectAsStateWithLifecycle(initialValue = "0")
+    val liveLyricsRaw by dataStore.getString(KEY_LIVE_LYRICS).collectAsStateWithLifecycle(initialValue = null)
 
     val enabled = enabledRaw == DataStoreManager.TRUE
     val songCount = (countRaw?.toIntOrNull() ?: 50).coerceIn(10, 100)
@@ -84,6 +87,7 @@ internal fun SmartOfflineSettingsSection() {
     val chargingOnly = chargingRaw == DataStoreManager.TRUE
     val queuePrefetch = prefetchRaw?.let { it == DataStoreManager.TRUE } ?: true
     val readyCount = readyRaw?.toIntOrNull() ?: 0
+    val liveLyrics = liveLyricsRaw == DataStoreManager.TRUE
 
     SettingGroup(title = "Smart Offline") {
         SettingItem(
@@ -227,6 +231,29 @@ internal fun SmartOfflineSettingsSection() {
                             dataStore.putString(KEY_QUEUE_PREFETCH, if (checked) DataStoreManager.TRUE else DataStoreManager.FALSE)
                         }
                     }),
+                )
+
+                SettingItem(
+                    title = "Live lyrics on Origin Island",
+                    subtitle = "Save preference to show synced lyrics in media subtitle",
+                    smallSubtitle = true,
+                    switch = (liveLyrics to { checked ->
+                        scope.launch {
+                            dataStore.putString(KEY_LIVE_LYRICS, if (checked) DataStoreManager.TRUE else DataStoreManager.FALSE)
+                        }
+                    }),
+                )
+
+                SettingItem(
+                    title = "Sync now",
+                    subtitle = "Run smart offline sync right away",
+                    smallSubtitle = true,
+                    onClick = {
+                        scope.launch {
+                            val nextNonce = ((readyRaw?.toLongOrNull() ?: 0L) + System.currentTimeMillis()).toString()
+                            dataStore.putString(KEY_SYNC_NOW_NONCE, nextNonce)
+                        }
+                    },
                 )
 
                 SettingItem(

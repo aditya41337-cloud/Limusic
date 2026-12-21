@@ -18,6 +18,8 @@ object SmartOfflineConfig {
     const val KEY_QUEUE_PREFETCH = "smart_offline_queue_prefetch"
     const val KEY_MANAGED_IDS = "smart_offline_managed_ids"
     const val KEY_LAST_SYNC_COUNT = "smart_offline_last_sync_count"
+    const val KEY_LIVE_LYRICS = "smart_offline_live_lyrics"
+    const val KEY_SYNC_NOW_NONCE = "smart_offline_sync_now_nonce"
 
     const val SOURCE_BOTH = "both"
     const val SOURCE_LIKED = "liked"
