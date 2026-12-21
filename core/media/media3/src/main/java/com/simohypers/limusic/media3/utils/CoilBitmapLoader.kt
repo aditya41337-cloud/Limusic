@@ -50,7 +50,6 @@ class CoilBitmapLoader(
 
             var lastError: Throwable? = null
             for (url in candidates) {
-                // 1) Try Coil
                 try {
                     val result = context.imageLoader.execute(
                         ImageRequest.Builder(context)
@@ -68,7 +67,6 @@ class CoilBitmapLoader(
                     lastError = e
                 }
 
-                // 2) Fallback: direct HttpURLConnection decode
                 try {
                     val bmp = fetchDirect(url)
                     if (bmp != null) return@future ensureSoftwareArgb(bmp)

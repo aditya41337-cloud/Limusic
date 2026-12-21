@@ -25,6 +25,7 @@ import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.logger.Logger
 import com.simohypers.limusic.di.viewModelModule
 import com.simohypers.limusic.service.backup.AutoBackupScheduler
+import com.simohypers.limusic.service.offline.SmartOfflineScheduler
 import com.simohypers.limusic.widget.followMediaWidget
 import com.simohypers.limusic.utils.NetworkFirstInterceptor
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,7 @@ class LimusicApplication :
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val dataStoreManager: DataStoreManager by inject()
     private lateinit var autoBackupScheduler: AutoBackupScheduler
+    private lateinit var smartOfflineScheduler: SmartOfflineScheduler
 
     override fun onCreate() {
         super.onCreate()
@@ -102,8 +104,12 @@ class LimusicApplication :
 
         // Initialize and start AutoBackupScheduler
         autoBackupScheduler = AutoBackupScheduler(this, dataStoreManager)
+        smartOfflineScheduler = SmartOfflineScheduler(this, dataStoreManager)
         applicationScope.launch {
             autoBackupScheduler.observeAndSchedule()
+        }
+        applicationScope.launch {
+            smartOfflineScheduler.observeAndSchedule()
         }
 
         CaocConfig.Builder

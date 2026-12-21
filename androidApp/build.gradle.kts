@@ -97,7 +97,7 @@ android {
         }
         debug {
             isMinifyEnabled = false
-            // The id stays com.spotify.music in every build type (for Origin Island support).
+            // The id stays com.limusic.android in every build type: it is the installed app.
             signingConfig = signingConfigs.findByName("limusic") ?: signingConfigs.getByName("debug")
         }
     }
