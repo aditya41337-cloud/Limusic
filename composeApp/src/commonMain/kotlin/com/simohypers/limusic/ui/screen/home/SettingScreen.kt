@@ -1509,6 +1509,7 @@ fun SettingScreen(
                                 switch = (downloadLiked to { viewModel.setDownloadLiked(it) }),
                             )
                         }
+                        SmartOfflineSettingsSection()
                         if (getPlatform() == Platform.Android) {
                             SettingGroup(title = stringResource(Res.string.storage)) {
                                 SettingItem(
