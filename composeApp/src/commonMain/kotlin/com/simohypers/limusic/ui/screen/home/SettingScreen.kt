@@ -1505,12 +1505,7 @@ fun SettingScreen(
                                 smallSubtitle = true,
                                 switch = (downloadWifiOnly to { viewModel.setDownloadWifiOnly(it) }),
                             )
-                            SettingItem(
-                                title = stringResource(Res.string.download_liked),
-                                subtitle = stringResource(Res.string.download_liked_description),
-                                smallSubtitle = true,
-                                switch = (downloadLiked to { viewModel.setDownloadLiked(it) }),
-                            )
+
                         }
                         SmartOfflineSettingsSection(
                             onOpenDownloads = {

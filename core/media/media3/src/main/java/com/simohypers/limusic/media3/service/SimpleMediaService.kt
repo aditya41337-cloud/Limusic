@@ -72,6 +72,7 @@ internal class SimpleMediaService :
     private var headsetResumeHelper: HeadsetResumeHelper? = null
     private var listeningStatsHelper: ListeningStatsHelper? = null
     private var listeningStatsListener: Player.Listener? = null
+    private var playedCacheListener: Player.Listener? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     // The phone's own player's buttons, kept for when the session is its again.
@@ -195,6 +196,9 @@ internal class SimpleMediaService :
             listeningStatsHelper = helper
             listeningStatsListener = helper.attach(player)
         }
+        if (playedCacheListener == null) {
+            playedCacheListener = PlayedCacheHelper(serviceScope, dataStoreManager).attach(player)
+        }
 
         val sessionToken = SessionToken(this, ComponentName(this, SimpleMediaService::class.java))
         val controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
@@ -272,6 +276,8 @@ internal class SimpleMediaService :
         listeningStatsListener = null
         listeningStatsHelper?.stop()
         listeningStatsHelper = null
+        playedCacheListener?.let { player.removeListener(it) }
+        playedCacheListener = null
         serviceScope.cancel()
         super.onDestroy()
         Logger.d("Service", "Simple Media Service Destroyed")

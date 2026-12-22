@@ -106,6 +106,26 @@ class SmartOfflineScheduler(
             }
     }
 
+    suspend fun observeFirebaseActions() {
+        var firstEmission = true
+        val helper = FirebaseSyncHelper(dataStoreManager)
+        dataStoreManager.getString(FirebaseSyncHelper.KEY_ACTION_NONCE)
+            .distinctUntilChanged()
+            .collect { raw ->
+                if (firstEmission) {
+                    firstEmission = false
+                    return@collect
+                }
+                if (raw.isNullOrBlank()) return@collect
+                val msg = when {
+                    raw.startsWith("upload:") -> helper.upload()
+                    raw.startsWith("restore:") -> helper.restore()
+                    else -> return@collect
+                }
+                dataStoreManager.putString(FirebaseSyncHelper.KEY_STATUS, msg)
+            }
+    }
+
     companion object {
         private const val TAG = "SmartOfflineScheduler"
         const val WORK_NAME = "SmartOfflineWorker"
