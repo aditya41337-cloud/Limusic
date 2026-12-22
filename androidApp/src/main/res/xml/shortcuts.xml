@@ -32,4 +32,15 @@
             android:action="android.intent.action.VIEW"
             android:data="limusic://library" />
     </shortcut>
+    <shortcut
+        android:shortcutId="offline_mix"
+        android:enabled="true"
+        android:icon="@drawable/round_library_music_24"
+        android:shortcutShortLabel="@string/library">
+        <intent
+            android:targetClass="com.simohypers.limusic.MainActivity"
+            android:targetPackage="com.spotify.music"
+            android:action="android.intent.action.VIEW"
+            android:data="limusic://library" />
+    </shortcut>
 </shortcuts>

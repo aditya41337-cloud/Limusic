@@ -68,6 +68,10 @@ internal class SimpleMediaService :
     private var liveLyricsListener: Player.Listener? = null
     private var shakeToSkipHelper: ShakeToSkipHelper? = null
     private var shakeToSkipListener: Player.Listener? = null
+    private var perDeviceEqHelper: PerDeviceEqHelper? = null
+    private var headsetResumeHelper: HeadsetResumeHelper? = null
+    private var listeningStatsHelper: ListeningStatsHelper? = null
+    private var listeningStatsListener: Player.Listener? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     // The phone's own player's buttons, kept for when the session is its again.
@@ -176,6 +180,21 @@ internal class SimpleMediaService :
             shakeToSkipHelper = helper
             shakeToSkipListener = helper.attach(player)
         }
+        if (perDeviceEqHelper == null) {
+            val helper = PerDeviceEqHelper(this, serviceScope, dataStoreManager)
+            perDeviceEqHelper = helper
+            helper.start()
+        }
+        if (headsetResumeHelper == null) {
+            val helper = HeadsetResumeHelper(this, serviceScope, dataStoreManager)
+            headsetResumeHelper = helper
+            helper.start(player)
+        }
+        if (listeningStatsHelper == null) {
+            val helper = ListeningStatsHelper(serviceScope, dataStoreManager)
+            listeningStatsHelper = helper
+            listeningStatsListener = helper.attach(player)
+        }
 
         val sessionToken = SessionToken(this, ComponentName(this, SimpleMediaService::class.java))
         val controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
@@ -245,6 +264,14 @@ internal class SimpleMediaService :
         shakeToSkipListener = null
         shakeToSkipHelper?.stop()
         shakeToSkipHelper = null
+        perDeviceEqHelper?.stop()
+        perDeviceEqHelper = null
+        headsetResumeHelper?.stop()
+        headsetResumeHelper = null
+        listeningStatsListener?.let { player.removeListener(it) }
+        listeningStatsListener = null
+        listeningStatsHelper?.stop()
+        listeningStatsHelper = null
         serviceScope.cancel()
         super.onDestroy()
         Logger.d("Service", "Simple Media Service Destroyed")

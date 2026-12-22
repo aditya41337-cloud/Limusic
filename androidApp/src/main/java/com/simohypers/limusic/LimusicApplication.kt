@@ -114,6 +114,9 @@ class LimusicApplication :
         applicationScope.launch {
             smartOfflineScheduler.observeSyncNow()
         }
+        applicationScope.launch {
+            smartOfflineScheduler.observeBackupNow()
+        }
 
         CaocConfig.Builder
             .create()

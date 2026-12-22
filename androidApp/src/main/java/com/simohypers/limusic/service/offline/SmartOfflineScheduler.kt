@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.simohypers.limusic.service.backup.AutoBackupWorker
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.mediaservice.handler.DownloadHandler
 import com.simohypers.limusic.logger.Logger
@@ -76,6 +77,33 @@ class SmartOfflineScheduler(
             ExistingPeriodicWorkPolicy.UPDATE,
             request,
         )
+    }
+
+    /** Triggers a one-shot local backup zip via the existing AutoBackupWorker. */
+    suspend fun observeBackupNow() {
+        var firstEmission = true
+        dataStoreManager.getString("smart_offline_backup_now_nonce")
+            .distinctUntilChanged()
+            .collect { nonce ->
+                if (firstEmission) {
+                    firstEmission = false
+                    return@collect
+                }
+                if (!nonce.isNullOrBlank()) {
+                    try {
+                        dataStoreManager.setAutoBackupEnabled(true)
+                        dataStoreManager.setAutoBackupLastTime(0L)
+                        val req = OneTimeWorkRequestBuilder<AutoBackupWorker>().build()
+                        workManager.enqueueUniqueWork(
+                            "smart_offline_backup_now",
+                            ExistingWorkPolicy.REPLACE,
+                            req,
+                        )
+                    } catch (e: Exception) {
+                        Logger.w(TAG, "Backup now enqueue failed: ${e.message}")
+                    }
+                }
+            }
     }
 
     companion object {
