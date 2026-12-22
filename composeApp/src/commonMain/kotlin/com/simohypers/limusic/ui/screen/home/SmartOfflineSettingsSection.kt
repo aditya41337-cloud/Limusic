@@ -415,8 +415,7 @@ internal fun SmartOfflineSettingsSection(
                         val topLines = mostPlayed.take(3).mapIndexed { i, song ->
                             val artist = song.artistName?.joinToString(", ").orEmpty()
                             "${i + 1}. ${song.title}${if (artist.isNotBlank()) " — $artist" else ""}"
-                        }.joinToString("
-")
+                        }.joinToString("\n")
                         shareCardText = buildString {
                             appendLine("Limusic Mini-Wrapped")
                             appendLine("${likedSongs.size} liked • ${downloadedIds.size} offline • $dailyMinutes min today • ${streakDays}d streak")
