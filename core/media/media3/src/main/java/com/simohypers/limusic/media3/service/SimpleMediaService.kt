@@ -29,6 +29,7 @@ import com.simohypers.limusic.domain.data.player.GenericCommandButton
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.mediaservice.handler.DownloadHandler
 import com.simohypers.limusic.domain.repository.DeviceLinkRepository
+import com.simohypers.limusic.domain.repository.LyricsCanvasRepository
 import com.simohypers.limusic.domain.repository.SongRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +62,12 @@ internal class SimpleMediaService :
     private val dataStoreManager: DataStoreManager by inject<DataStoreManager>()
     private val songRepository: SongRepository by inject<SongRepository>()
     private val downloadHandler: DownloadHandler by inject<DownloadHandler>()
+    private val lyricsCanvasRepository: LyricsCanvasRepository by inject<LyricsCanvasRepository>()
     private var queuePrefetchListener: Player.Listener? = null
+    private var liveLyricsHelper: LiveLyricsTickerHelper? = null
+    private var liveLyricsListener: Player.Listener? = null
+    private var shakeToSkipHelper: ShakeToSkipHelper? = null
+    private var shakeToSkipListener: Player.Listener? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     // The phone's own player's buttons, kept for when the session is its again.
@@ -160,6 +166,16 @@ internal class SimpleMediaService :
         if (queuePrefetchListener == null) {
             queuePrefetchListener = QueuePrefetchHelper(serviceScope, dataStoreManager, songRepository, downloadHandler).attach(player)
         }
+        if (liveLyricsHelper == null) {
+            val helper = LiveLyricsTickerHelper(serviceScope, dataStoreManager, lyricsCanvasRepository)
+            liveLyricsHelper = helper
+            liveLyricsListener = helper.attach(player)
+        }
+        if (shakeToSkipHelper == null) {
+            val helper = ShakeToSkipHelper(this, serviceScope, dataStoreManager)
+            shakeToSkipHelper = helper
+            shakeToSkipListener = helper.attach(player)
+        }
 
         val sessionToken = SessionToken(this, ComponentName(this, SimpleMediaService::class.java))
         val controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
@@ -221,6 +237,14 @@ internal class SimpleMediaService :
     override fun onDestroy() {
         queuePrefetchListener?.let { player.removeListener(it) }
         queuePrefetchListener = null
+        liveLyricsListener?.let { player.removeListener(it) }
+        liveLyricsListener = null
+        liveLyricsHelper?.stop()
+        liveLyricsHelper = null
+        shakeToSkipListener?.let { player.removeListener(it) }
+        shakeToSkipListener = null
+        shakeToSkipHelper?.stop()
+        shakeToSkipHelper = null
         serviceScope.cancel()
         super.onDestroy()
         Logger.d("Service", "Simple Media Service Destroyed")

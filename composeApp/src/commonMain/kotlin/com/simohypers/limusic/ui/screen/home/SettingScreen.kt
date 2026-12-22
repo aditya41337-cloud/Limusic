@@ -1,5 +1,8 @@
 package com.simohypers.limusic.ui.screen.home
 
+import com.simohypers.limusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
+import com.simohypers.limusic.ui.screen.library.LibraryDynamicPlaylistType
+
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
@@ -1509,7 +1512,13 @@ fun SettingScreen(
                                 switch = (downloadLiked to { viewModel.setDownloadLiked(it) }),
                             )
                         }
-                        SmartOfflineSettingsSection()
+                        SmartOfflineSettingsSection(
+                            onOpenDownloads = {
+                                navController.navigate(
+                                    LibraryDynamicPlaylistDestination(type = LibraryDynamicPlaylistType.Downloaded.toStringParams()),
+                                )
+                            },
+                        )
                         if (getPlatform() == Platform.Android) {
                             SettingGroup(title = stringResource(Res.string.storage)) {
                                 SettingItem(

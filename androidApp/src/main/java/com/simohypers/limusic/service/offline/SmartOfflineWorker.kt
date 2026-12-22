@@ -6,6 +6,8 @@ import androidx.work.WorkerParameters
 import com.simohypers.limusic.domain.data.entities.SongEntity
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.mediaservice.handler.DownloadHandler
+import com.simohypers.limusic.domain.data.model.lyrics.LyricsSource
+import com.simohypers.limusic.domain.repository.LyricsCanvasRepository
 import com.simohypers.limusic.domain.repository.SongRepository
 import com.simohypers.limusic.logger.Logger
 import kotlinx.coroutines.CancellationException
@@ -29,6 +31,7 @@ class SmartOfflineWorker(
     private val dataStoreManager: DataStoreManager by inject()
     private val songRepository: SongRepository by inject()
     private val downloadHandler: DownloadHandler by inject()
+    private val lyricsCanvasRepository: LyricsCanvasRepository by inject()
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
@@ -86,6 +89,37 @@ class SmartOfflineWorker(
             val manuallyKept = songRepository.keptVideoIds()
             val updatedManaged = (targetIds - manuallyKept)
             SmartOfflineConfig.writeManagedIds(dataStoreManager, updatedManaged)
+
+            // Quietly bundle synced lyrics offline for target songs (failures never fail the sync)
+            val defaultOrder = LyricsSource.entries.map { it to true }
+            var bundledLyrics = 0
+            for (song in targets) {
+                if (song.videoId.isBlank()) continue
+                try {
+                    val saved = lyricsCanvasRepository.getSavedLyrics(song.videoId).first()
+                    if (saved == null || saved.lines.isNullOrEmpty()) {
+                        val artist = song.artistName?.joinToString(", ").orEmpty()
+                        val fetched = lyricsCanvasRepository.getLyrics(
+                            videoId = song.videoId,
+                            title = song.title,
+                            artist = artist,
+                            album = song.albumName,
+                            durationSeconds = song.durationSeconds,
+                            order = defaultOrder,
+                        )
+                        if (fetched != null && !fetched.lines.isNullOrEmpty()) {
+                            bundledLyrics++
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Ignore per-song lyrics errors
+                }
+            }
+            if (bundledLyrics > 0) {
+                Logger.i(TAG, "Bundled offline lyrics for $bundledLyrics song(s)")
+            }
 
             val readyCount = targetIds.count { it in alreadyDownloaded }
             dataStoreManager.putString(SmartOfflineConfig.KEY_LAST_SYNC_COUNT, readyCount.toString())

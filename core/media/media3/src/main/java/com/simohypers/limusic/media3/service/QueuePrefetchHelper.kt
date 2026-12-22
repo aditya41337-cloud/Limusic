@@ -2,11 +2,13 @@ package com.simohypers.limusic.media3.service
 
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.mediaservice.handler.DownloadHandler
 import com.simohypers.limusic.domain.repository.SongRepository
 import com.simohypers.limusic.logger.Logger
+import com.simohypers.limusic.media3.extension.toSongEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,6 +18,9 @@ import kotlinx.coroutines.launch
 /**
  * Watches the active Media3 queue and quietly queues the next [PREFETCH_COUNT] tracks
  * through DownloadHandler when Smart Offline + Queue Prefetch are enabled.
+ *
+ * Falls back to [MediaItem.toSongEntity] for upcoming tracks that are not yet stored
+ * in Room (such as YouTube Music radio, search, or un-saved playlist queues).
  */
 @UnstableApi
 class QueuePrefetchHelper(
@@ -31,8 +36,13 @@ class QueuePrefetchHelper(
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 schedulePrefetch(player)
             }
+
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                schedulePrefetch(player)
+            }
         }
         player.addListener(listener)
+        schedulePrefetch(player)
         return listener
     }
 
@@ -41,13 +51,13 @@ class QueuePrefetchHelper(
         val currentIdx = player.currentMediaItemIndex
         if (count <= 1 || currentIdx < 0) return
 
-        val nextIds = mutableListOf<String>()
         val endIdx = (currentIdx + PREFETCH_COUNT).coerceAtMost(count - 1)
+        val upcomingItems = mutableListOf<MediaItem>()
         for (i in (currentIdx + 1)..endIdx) {
-            val id = player.getMediaItemAt(i).mediaId
-            if (id.isNotBlank()) nextIds.add(id)
+            val item = player.getMediaItemAt(i)
+            if (item.mediaId.isNotBlank()) upcomingItems.add(item)
         }
-        if (nextIds.isEmpty()) return
+        if (upcomingItems.isEmpty()) return
 
         prefetchJob?.cancel()
         prefetchJob = scope.launch(Dispatchers.IO) {
@@ -57,10 +67,14 @@ class QueuePrefetchHelper(
                 if (!enabled || !prefetch) return@launch
 
                 val alreadyDownloaded = songRepository.downloadedVideoIds().first()
-                val missingIds = nextIds.filter { it !in alreadyDownloaded }
-                if (missingIds.isEmpty()) return@launch
+                val missingItems = upcomingItems.filter { it.mediaId !in alreadyDownloaded }
+                if (missingItems.isEmpty()) return@launch
 
-                val songs = songRepository.getSongsByListVideoId(missingIds).first()
+                val missingIds = missingItems.map { it.mediaId }
+                val existingById = songRepository.getSongsByListVideoId(missingIds).first().associateBy { it.videoId }
+                val songs = missingItems.mapNotNull { item ->
+                    existingById[item.mediaId] ?: item.toSongEntity()
+                }
                 if (songs.isNotEmpty()) {
                     Logger.d(TAG, "Prefetching ${songs.size} upcoming queue track(s)")
                     downloadHandler.downloadTracks(songs)

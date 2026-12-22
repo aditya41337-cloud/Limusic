@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.mediaservice.handler.DownloadHandler
+import com.simohypers.limusic.domain.repository.SongRepository
 import com.simohypers.limusic.ui.component.SettingGroup
 import com.simohypers.limusic.ui.component.SettingItem
 import kotlinx.coroutines.flow.first
@@ -39,12 +40,16 @@ private const val KEY_QUEUE_PREFETCH = "smart_offline_queue_prefetch"
 private const val KEY_MANAGED_IDS = "smart_offline_managed_ids"
 private const val KEY_LAST_SYNC_COUNT = "smart_offline_last_sync_count"
 private const val KEY_LIVE_LYRICS = "smart_offline_live_lyrics"
+private const val KEY_SHAKE_TO_SKIP = "smart_offline_shake_to_skip"
 private const val KEY_SYNC_NOW_NONCE = "smart_offline_sync_now_nonce"
 
 @Composable
-internal fun SmartOfflineSettingsSection() {
+internal fun SmartOfflineSettingsSection(
+    onOpenDownloads: (() -> Unit)? = null,
+) {
     val dataStore: DataStoreManager = koinInject()
     val downloadHandler: DownloadHandler = koinInject()
+    val songRepository: SongRepository = koinInject()
     val scope = rememberCoroutineScope()
 
     val enabledRaw by dataStore.getString(KEY_ENABLED).collectAsStateWithLifecycle(initialValue = null)
@@ -56,6 +61,11 @@ internal fun SmartOfflineSettingsSection() {
     val prefetchRaw by dataStore.getString(KEY_QUEUE_PREFETCH).collectAsStateWithLifecycle(initialValue = DataStoreManager.TRUE)
     val readyRaw by dataStore.getString(KEY_LAST_SYNC_COUNT).collectAsStateWithLifecycle(initialValue = "0")
     val liveLyricsRaw by dataStore.getString(KEY_LIVE_LYRICS).collectAsStateWithLifecycle(initialValue = null)
+    val shakeRaw by dataStore.getString(KEY_SHAKE_TO_SKIP).collectAsStateWithLifecycle(initialValue = null)
+
+    val downloadedIds by songRepository.downloadedVideoIds().collectAsStateWithLifecycle(initialValue = emptySet())
+    val likedSongs by songRepository.getLikedSongs().collectAsStateWithLifecycle(initialValue = emptyList())
+    val mostPlayed by songRepository.getMostPlayedSongs().collectAsStateWithLifecycle(initialValue = emptyList())
 
     val enabled = enabledRaw == DataStoreManager.TRUE
     val songCount = (countRaw?.toIntOrNull() ?: 50).coerceIn(10, 100)
@@ -86,8 +96,9 @@ internal fun SmartOfflineSettingsSection() {
     }
     val chargingOnly = chargingRaw == DataStoreManager.TRUE
     val queuePrefetch = prefetchRaw?.let { it == DataStoreManager.TRUE } ?: true
-    val readyCount = readyRaw?.toIntOrNull() ?: 0
+    val lastSyncCount = readyRaw?.toIntOrNull() ?: 0
     val liveLyrics = liveLyricsRaw == DataStoreManager.TRUE
+    val shakeToSkip = shakeRaw == DataStoreManager.TRUE
 
     SettingGroup(title = "Smart Offline") {
         SettingItem(
@@ -235,7 +246,7 @@ internal fun SmartOfflineSettingsSection() {
 
                 SettingItem(
                     title = "Live lyrics on Origin Island",
-                    subtitle = "Save preference to show synced lyrics in media subtitle",
+                    subtitle = "Show cached synced lyric line in media subtitle",
                     smallSubtitle = true,
                     switch = (liveLyrics to { checked ->
                         scope.launch {
@@ -245,12 +256,32 @@ internal fun SmartOfflineSettingsSection() {
                 )
 
                 SettingItem(
+                    title = "Shake to skip",
+                    subtitle = "Shake phone while playing to skip to the next song",
+                    smallSubtitle = true,
+                    switch = (shakeToSkip to { checked ->
+                        scope.launch {
+                            dataStore.putString(KEY_SHAKE_TO_SKIP, if (checked) DataStoreManager.TRUE else DataStoreManager.FALSE)
+                        }
+                    }),
+                )
+
+                if (onOpenDownloads != null) {
+                    SettingItem(
+                        title = "View downloaded songs",
+                        subtitle = "${downloadedIds.size} songs ready on this phone",
+                        smallSubtitle = true,
+                        onClick = onOpenDownloads,
+                    )
+                }
+
+                SettingItem(
                     title = "Sync now",
-                    subtitle = "Run smart offline sync right away",
+                    subtitle = "Download missing songs and bundle synced lyrics offline",
                     smallSubtitle = true,
                     onClick = {
                         scope.launch {
-                            val nextNonce = ((readyRaw?.toLongOrNull() ?: 0L) + System.currentTimeMillis()).toString()
+                            val nextNonce = kotlin.random.Random.nextLong(1L, Long.MAX_VALUE).toString()
                             dataStore.putString(KEY_SYNC_NOW_NONCE, nextNonce)
                         }
                     },
@@ -276,9 +307,30 @@ internal fun SmartOfflineSettingsSection() {
                     },
                 )
 
+                // Compact local Mini-Wrapped stats
+                if (mostPlayed.isNotEmpty() || likedSongs.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Mini-Wrapped • ${likedSongs.size} liked • ${downloadedIds.size} downloaded",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    val topThree = mostPlayed.take(3)
+                    topThree.forEachIndexed { index, song ->
+                        val artist = song.artistName?.joinToString(", ").orEmpty()
+                        Text(
+                            text = "${index + 1}. ${song.title}${if (artist.isNotBlank()) " — $artist" else ""}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            modifier = Modifier.alpha(0.75f),
+                        )
+                    }
+                }
+
                 // Faded estimated storage footer
                 Text(
-                    text = "Estimated storage: ~$estimatedMb MB • $readyCount / $songCount ready",
+                    text = "Estimated storage: ~$estimatedMb MB • ${downloadedIds.size} on phone • last sync $lastSyncCount / $songCount",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier

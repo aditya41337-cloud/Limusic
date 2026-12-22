@@ -33,7 +33,7 @@ fun MediaItem?.toSongEntity(): SongEntity? =
             isAvailable = true,
             isExplicit = false,
             likeStatus = "INDIFFERENT",
-            thumbnails = this.mediaMetadata.artworkUri.toString(),
+            thumbnails = this.mediaMetadata.artworkUri?.toString()?.takeUnless { it == "null" }?.replaceFirst("http://", "https://"),
             title = this.mediaMetadata.title.toString(),
             videoType = "",
             category = "",
@@ -60,7 +60,7 @@ fun SongEntity.toMediaItem(): MediaItem {
                 .Builder()
                 .setTitle(this.title)
                 .setArtist(this.artistName?.connectArtists())
-                .setArtworkUri(this.thumbnails?.toUri())
+                .setArtworkUri(this.thumbnails?.takeUnless { it.isBlank() || it == "null" }?.replaceFirst("http://", "https://")?.toUri())
                 .setAlbumTitle(this.albumName)
                 .setDescription(
                     if (isSong) MERGING_DATA_TYPE.SONG else MERGING_DATA_TYPE.VIDEO,
@@ -95,7 +95,7 @@ fun Track.toMediaItem(): MediaItem {
                 .Builder()
                 .setTitle(this.title)
                 .setArtist(this.artists.toListName().connectArtists())
-                .setArtworkUri(thumbUrl.toUri())
+                .setArtworkUri(thumbUrl.replaceFirst("http://", "https://").toUri())
                 .setAlbumTitle(this.album?.name)
                 .setDescription(
                     if (isSong) MERGING_DATA_TYPE.SONG else MERGING_DATA_TYPE.VIDEO,

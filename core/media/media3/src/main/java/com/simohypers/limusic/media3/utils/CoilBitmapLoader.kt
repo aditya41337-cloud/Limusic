@@ -22,6 +22,7 @@ import kotlinx.coroutines.guava.future
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ExecutionException
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 @UnstableApi
@@ -35,18 +36,28 @@ class CoilBitmapLoader(
         coroutineScope.future(Dispatchers.IO) {
             val bmp = BitmapFactory.decodeByteArray(data, 0, data.size)
                 ?: error("Could not decode image data")
-            ensureSoftwareArgb(bmp)
+            ensureSoftwareArgbAndCap(bmp)
         }
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> =
         coroutineScope.future(Dispatchers.IO) {
-            val normalizedUrl = uri.toString().replaceFirst("http://", "https://")
+            val raw = uri.toString().trim()
+            if (raw.isEmpty() || raw.equals("null", ignoreCase = true)) {
+                throw ExecutionException(IllegalArgumentException("Empty or null artwork URI"))
+            }
+
+            val normalizedUrl = raw.replaceFirst("http://", "https://")
             val candidates = buildList {
                 add(normalizedUrl)
                 if (normalizedUrl.contains("maxresdefault.jpg")) {
+                    add(normalizedUrl.replace("maxresdefault.jpg", "sddefault.jpg"))
                     add(normalizedUrl.replace("maxresdefault.jpg", "hqdefault.jpg"))
+                    add(normalizedUrl.replace("maxresdefault.jpg", "mqdefault.jpg"))
+                } else if (normalizedUrl.contains("hq720.jpg")) {
+                    add(normalizedUrl.replace("hq720.jpg", "hqdefault.jpg"))
+                    add(normalizedUrl.replace("hq720.jpg", "mqdefault.jpg"))
                 }
-            }
+            }.distinct()
 
             var lastError: Throwable? = null
             for (url in candidates) {
@@ -61,7 +72,7 @@ class CoilBitmapLoader(
                         lastError = result.throwable
                     } else {
                         val bmp = result.image?.toBitmap()
-                        if (bmp != null) return@future ensureSoftwareArgb(bmp)
+                        if (bmp != null) return@future ensureSoftwareArgbAndCap(bmp)
                     }
                 } catch (e: Throwable) {
                     lastError = e
@@ -69,7 +80,7 @@ class CoilBitmapLoader(
 
                 try {
                     val bmp = fetchDirect(url)
-                    if (bmp != null) return@future ensureSoftwareArgb(bmp)
+                    if (bmp != null) return@future ensureSoftwareArgbAndCap(bmp)
                 } catch (e: Throwable) {
                     lastError = e
                 }
@@ -97,9 +108,22 @@ class CoilBitmapLoader(
         }
     }
 
-    private fun ensureSoftwareArgb(bmp: Bitmap): Bitmap {
-        if (bmp.config == Bitmap.Config.ARGB_8888) return bmp
-        return bmp.copy(Bitmap.Config.ARGB_8888, false) ?: bmp
+    private fun ensureSoftwareArgbAndCap(bmp: Bitmap): Bitmap {
+        val maxSide = max(bmp.width, bmp.height)
+        val scaled = if (maxSide > MAX_NOTIFICATION_ART_PX) {
+            val ratio = MAX_NOTIFICATION_ART_PX.toFloat() / maxSide.toFloat()
+            val w = (bmp.width * ratio).roundToInt().coerceAtLeast(1)
+            val h = (bmp.height * ratio).roundToInt().coerceAtLeast(1)
+            Bitmap.createScaledBitmap(bmp, w, h, true)
+        } else {
+            bmp
+        }
+        if (scaled.config == Bitmap.Config.ARGB_8888) return scaled
+        return scaled.copy(Bitmap.Config.ARGB_8888, false) ?: scaled
+    }
+
+    companion object {
+        private const val MAX_NOTIFICATION_ART_PX = 512
     }
 }
 

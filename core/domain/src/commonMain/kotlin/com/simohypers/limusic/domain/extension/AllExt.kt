@@ -58,7 +58,7 @@ fun GenericMediaItem.toSongEntity(): SongEntity =
         isAvailable = true,
         isExplicit = false,
         likeStatus = "INDIFFERENT",
-        thumbnails = this.metadata.artworkUri.toString(),
+        thumbnails = this.metadata.artworkUri?.takeUnless { it == "null" }?.replaceFirst("http://", "https://"),
         title = this.metadata.title.toString(),
         videoType = "",
         category = "",
@@ -88,7 +88,7 @@ fun SongEntity.toGenericMediaItem(): GenericMediaItem {
 fun Track.toGenericMediaItem(): GenericMediaItem {
     var thumbUrl =
         this.thumbnails?.lastOrNull()?.url
-            ?: "http://i.ytimg.com/vi/${this.videoId}/maxresdefault.jpg"
+            ?: "https://i.ytimg.com/vi/${this.videoId}/maxresdefault.jpg"
     if (thumbUrl.contains("w120")) {
         thumbUrl = Regex("([wh])120").replace(thumbUrl, "$1544")
     }
