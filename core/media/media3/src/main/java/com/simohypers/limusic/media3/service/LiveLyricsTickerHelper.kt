@@ -11,15 +11,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Updates the active MediaItem's subtitle with the current synced lyric line when
+ * Updates the active MediaItem's `artist` line with the current synced lyric line when
  * "Live lyrics on Origin Island" (`smart_offline_live_lyrics`) is enabled.
- * Reads only locally saved/cached lyrics so it works offline with zero extra network load.
+ * Uses `artist` (not `subtitle`) because Android notification shade & Origin Island render `artist`.
  */
 @UnstableApi
 class LiveLyricsTickerHelper(
@@ -28,31 +30,46 @@ class LiveLyricsTickerHelper(
     private val lyricsCanvasRepository: LyricsCanvasRepository,
 ) {
     private var tickJob: Job? = null
+    private var toggleJob: Job? = null
+    private var enabled: Boolean = false
     private var cachedVideoId: String? = null
     private var cachedTimedLines: List<Pair<Long, String>> = emptyList()
-    private var originalSubtitle: CharSequence? = null
+    private var originalArtist: CharSequence? = null
     private var lastShownLine: String? = null
 
     fun attach(player: Player): Player.Listener {
         val listener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 resetTrack(player)
-                restartTicker(player)
+                if (enabled && player.isPlaying) restartTicker(player)
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (isPlaying) {
+                if (isPlaying && enabled) {
                     restartTicker(player)
                 } else {
                     tickJob?.cancel()
                     tickJob = null
-                    restoreSubtitle(player)
+                    restoreArtist(player)
                 }
             }
         }
         player.addListener(listener)
-        if (player.isPlaying) {
-            restartTicker(player)
+
+        toggleJob = scope.launch {
+            dataStoreManager.getString(KEY_LIVE_LYRICS)
+                .map { it == DataStoreManager.TRUE }
+                .distinctUntilChanged()
+                .collect { on ->
+                    enabled = on
+                    if (on && player.isPlaying) {
+                        restartTicker(player)
+                    } else {
+                        tickJob?.cancel()
+                        tickJob = null
+                        restoreArtist(player)
+                    }
+                }
         }
         return listener
     }
@@ -60,27 +77,21 @@ class LiveLyricsTickerHelper(
     fun stop() {
         tickJob?.cancel()
         tickJob = null
+        toggleJob?.cancel()
+        toggleJob = null
     }
 
     private fun resetTrack(player: Player) {
         cachedVideoId = null
         cachedTimedLines = emptyList()
-        originalSubtitle = player.currentMediaItem?.mediaMetadata?.subtitle
+        originalArtist = player.currentMediaItem?.mediaMetadata?.artist
         lastShownLine = null
     }
 
     private fun restartTicker(player: Player) {
         tickJob?.cancel()
         tickJob = scope.launch {
-            val enabled = withContext(Dispatchers.IO) {
-                dataStoreManager.getString(KEY_LIVE_LYRICS).first() == DataStoreManager.TRUE
-            }
-            if (!enabled) {
-                restoreSubtitle(player)
-                return@launch
-            }
-
-            while (isActive && player.isPlaying) {
+            while (isActive && enabled && player.isPlaying) {
                 val item = player.currentMediaItem
                 val videoId = item?.mediaId
                 if (item == null || videoId.isNullOrBlank()) {
@@ -90,17 +101,16 @@ class LiveLyricsTickerHelper(
 
                 if (cachedVideoId != videoId) {
                     cachedVideoId = videoId
-                    originalSubtitle = item.mediaMetadata.subtitle
+                    originalArtist = item.mediaMetadata.artist
                     lastShownLine = null
                     cachedTimedLines = loadTimedLines(videoId)
                 }
 
                 if (cachedTimedLines.isNotEmpty() && player.playbackState == Player.STATE_READY) {
-                    val posMs = player.currentPosition
-                    val line = findCurrentLine(cachedTimedLines, posMs)
+                    val line = findCurrentLine(cachedTimedLines, player.currentPosition)
                     if (line != null && line != lastShownLine) {
                         lastShownLine = line
-                        applySubtitle(player, item, line)
+                        applyArtistLine(player, item, line)
                     }
                 }
                 delay(POLL_MS)
@@ -135,16 +145,16 @@ class LiveLyricsTickerHelper(
         return result
     }
 
-    private fun applySubtitle(player: Player, item: MediaItem, subtitle: String) {
+    private fun applyArtistLine(player: Player, item: MediaItem, line: String) {
         try {
             val idx = player.currentMediaItemIndex
             if (idx < 0 || idx >= player.mediaItemCount) return
             val current = player.getMediaItemAt(idx)
             if (current.mediaId != item.mediaId) return
-            if (current.mediaMetadata.subtitle?.toString() == subtitle) return
+            if (current.mediaMetadata.artist?.toString() == line) return
 
             val updatedMetadata = current.mediaMetadata.buildUpon()
-                .setSubtitle(subtitle)
+                .setArtist(line)
                 .build()
             val updatedItem = current.buildUpon()
                 .setMediaMetadata(updatedMetadata)
@@ -155,8 +165,8 @@ class LiveLyricsTickerHelper(
         }
     }
 
-    private fun restoreSubtitle(player: Player) {
-        val prev = originalSubtitle
+    private fun restoreArtist(player: Player) {
+        val prev = originalArtist ?: return
         val item = player.currentMediaItem ?: return
         if (lastShownLine == null) return
         lastShownLine = null
@@ -166,7 +176,7 @@ class LiveLyricsTickerHelper(
             val current = player.getMediaItemAt(idx)
             if (current.mediaId != item.mediaId) return
             val updatedMetadata = current.mediaMetadata.buildUpon()
-                .setSubtitle(prev)
+                .setArtist(prev)
                 .build()
             val updatedItem = current.buildUpon()
                 .setMediaMetadata(updatedMetadata)

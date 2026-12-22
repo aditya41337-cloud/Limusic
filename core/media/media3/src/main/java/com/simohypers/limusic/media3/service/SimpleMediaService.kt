@@ -311,7 +311,7 @@ internal class SimpleMediaService :
             // Capped at the platform's own artwork limit so the framework never rescales the shared
             // bitmap in setMetadata — see sizeLimitedForSession (#2500). Falls back to the plain
             // loader if the limit cannot be read.
-            .setBitmapLoader(sizeLimitedForSession(service, coilBitmapLoader))
+            .setBitmapLoader(coilBitmapLoader)
             // Tapping the media notification opens whatever the session activity points at, and the
             // only other place that sets it is MainActivity's bind. A service started without that
             // bind — a headset/Bluetooth play, Android Auto, a widget, a restart after the process

@@ -72,7 +72,8 @@ class ListeningStatsHelper(
         tickerJob = scope.launch(Dispatchers.IO) {
             while (isActive) {
                 delay(TICK_SECONDS * 1000L)
-                if (playerRef?.isPlaying != true) continue
+                val playing = withContext(Dispatchers.Main.immediate) { playerRef?.isPlaying == true }
+                if (!playing) continue
                 try {
                     val today = System.currentTimeMillis() / 86_400_000L
                     val savedDay = dataStoreManager.getString(KEY_DAILY_DAY).first()?.toLongOrNull() ?: -1L
