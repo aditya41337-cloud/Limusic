@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
  * Watches the active Media3 queue and quietly queues the next [PREFETCH_COUNT] tracks
  * through DownloadHandler when Smart Offline + Queue Prefetch are enabled.
  *
- * Falls back to [MediaItem.toSongEntity] for upcoming tracks that are not yet stored
- * in Room (such as YouTube Music radio, search, or un-saved playlist queues).
+ * Deduplicates by queue signature so frequent onTimelineChanged events (such as live
+ * lyrics metadata updates) never cancel an in-flight prefetch.
  */
 @UnstableApi
 class QueuePrefetchHelper(
@@ -30,6 +30,7 @@ class QueuePrefetchHelper(
     private val downloadHandler: DownloadHandler,
 ) {
     private var prefetchJob: Job? = null
+    private var lastQueueKey: String? = null
 
     fun attach(player: Player): Player.Listener {
         val listener = object : Player.Listener {
@@ -38,7 +39,9 @@ class QueuePrefetchHelper(
             }
 
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-                schedulePrefetch(player)
+                if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+                    schedulePrefetch(player)
+                }
             }
         }
         player.addListener(listener)
@@ -59,12 +62,20 @@ class QueuePrefetchHelper(
         }
         if (upcomingItems.isEmpty()) return
 
+        val queueKey = upcomingItems.joinToString(",") { it.mediaId }
+        if (queueKey == lastQueueKey && prefetchJob?.isActive == true) return
+        if (queueKey == lastQueueKey) return
+        lastQueueKey = queueKey
+
         prefetchJob?.cancel()
         prefetchJob = scope.launch(Dispatchers.IO) {
             try {
                 val enabled = dataStoreManager.getString("smart_offline_enabled").first() == DataStoreManager.TRUE
                 val prefetch = dataStoreManager.getString("smart_offline_queue_prefetch").first()?.let { it == DataStoreManager.TRUE } ?: true
-                if (!enabled || !prefetch) return@launch
+                if (!enabled || !prefetch) {
+                    lastQueueKey = null
+                    return@launch
+                }
 
                 val alreadyDownloaded = songRepository.downloadedVideoIds().first()
                 val missingItems = upcomingItems.filter { it.mediaId !in alreadyDownloaded }
@@ -80,6 +91,7 @@ class QueuePrefetchHelper(
                     downloadHandler.downloadTracks(songs)
                 }
             } catch (e: Exception) {
+                lastQueueKey = null
                 Logger.w(TAG, "Queue prefetch skipped: ${e.message}")
             }
         }
