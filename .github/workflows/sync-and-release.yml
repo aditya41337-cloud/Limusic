@@ -63,13 +63,16 @@ jobs:
         if: steps.upstream.outputs.exists == 'false'
         env:
           KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/limusic-spotify.jks"
+          printf '%s' "$KEYSTORE" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/limusic-spotify.jks"
           cat > "$RUNNER_TEMP/signing.properties" <<PROP
           storeFile=$RUNNER_TEMP/limusic-spotify.jks
-          storePassword=android
-          keyAlias=localkey
-          keyPassword=android
+          storePassword=$STORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
           PROP
           {
             echo "sdk.dir=$ANDROID_HOME"
