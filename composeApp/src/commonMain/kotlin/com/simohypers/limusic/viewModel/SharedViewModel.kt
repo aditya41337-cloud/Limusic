@@ -1342,6 +1342,13 @@ class SharedViewModel(
         viewModelScope.launch { dataStoreManager.putString(COMPACT_NAV_BAR, if (on) TRUE else "") }
     }
 
+    // On by default: YouTube-style ambient lighting + blur from the currently playing track artwork.
+    val ambientLighting: StateFlow<Boolean> = dataStoreManager.getString(AMBIENT_LIGHTING).map { it != "false" }.stateInStored()
+
+    fun setAmbientLighting(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.putString(AMBIENT_LIGHTING, if (on) TRUE else "false") }
+    }
+
     /** The tab bar's tabs as `BottomNavScreen` keys in order, "" until the user first picks. */
     val bottomBarTabs: StateFlow<String> = dataStoreManager.getString(BOTTOM_BAR_TABS).map { it.orEmpty() }.stateInStored()
 
@@ -1541,4 +1548,5 @@ private const val NEW_PLAYLIST_WHERE = "new_playlist_where"
 private const val ARTWORK_COLOR = "artwork_color"
 private const val FLAT_PROGRESS_BAR = "flat_progress_bar"
 private const val COMPACT_NAV_BAR = "compact_nav_bar"
+private const val AMBIENT_LIGHTING = "ambient_lighting"
 private const val BOTTOM_BAR_TABS = "bottom_bar_tabs"

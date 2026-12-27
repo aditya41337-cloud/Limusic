@@ -55,6 +55,7 @@ import com.simohypers.limusic.logger.Logger
 import com.simohypers.limusic.expect.Orientation
 import com.simohypers.limusic.expect.currentOrientation
 import com.simohypers.limusic.ui.component.LimusicNavigationRail
+import com.simohypers.limusic.ui.component.AmbientScreenGlowOverlay
 import com.simohypers.limusic.ui.component.BusyPill
 import com.simohypers.limusic.ui.component.UpdateBanner
 import com.simohypers.limusic.ui.icon.ArrowForwardIos
@@ -127,6 +128,7 @@ fun App(
     val artworkColors by viewModel.artworkColors.collectAsStateWithLifecycle()
     val flatProgressBar by viewModel.flatProgressBar.collectAsStateWithLifecycle()
     val compactNavBar by viewModel.compactNavBar.collectAsStateWithLifecycle()
+    val ambientLighting by viewModel.ambientLighting.collectAsStateWithLifecycle()
     val artworkColor =
         rememberArtworkColor(
             url = nowPlayingData?.songEntity?.thumbnails ?: nowPlayingData?.mediaItem?.metadata?.artworkUri,
@@ -469,6 +471,15 @@ fun App(
                                     onScrolling = {
                                         isScrolledToTop = it
                                     },
+                                )
+                            }
+                            if (ambientLighting && !isInFullscreen) {
+                                val ambientUrl = nowPlayingData?.songEntity?.thumbnails
+                                    ?: nowPlayingData?.mediaItem?.metadata?.artworkUri
+                                AmbientScreenGlowOverlay(
+                                    thumbnailUrl = ambientUrl,
+                                    modifier = Modifier.fillMaxSize(),
+                                    isLight = isLightScheme,
                                 )
                             }
                             // The phone's mini player, floating over the content. Hidden while the Now

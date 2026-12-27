@@ -178,6 +178,7 @@ fun AppearanceSettings(
     val themeMode by sharedViewModel.themeMode.collectAsStateWithLifecycle()
     val artworkColors by sharedViewModel.artworkColors.collectAsStateWithLifecycle()
     val compactNavBar by sharedViewModel.compactNavBar.collectAsStateWithLifecycle()
+    val ambientLighting by sharedViewModel.ambientLighting.collectAsStateWithLifecycle()
     val modeDark = isDarkTheme(themeMode)
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     // Which font row's sheet is open (and which row a loaded file goes to): BODY, HEADING or null.
@@ -304,6 +305,12 @@ fun AppearanceSettings(
             subtitle = stringResource(Res.string.compact_nav_bar_info),
             smallSubtitle = true,
             switch = (compactNavBar to { sharedViewModel.setCompactNavBar(it) }),
+        )
+        SettingItem(
+            title = "Ambient lighting",
+            subtitle = "Soft blurred artwork glow across the app while a song plays",
+            smallSubtitle = true,
+            switch = (ambientLighting to { sharedViewModel.setAmbientLighting(it) }),
         )
         SettingItem(
             title = stringResource(Res.string.nav_bar_tabs),

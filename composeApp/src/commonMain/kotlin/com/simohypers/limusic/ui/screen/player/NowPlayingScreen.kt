@@ -71,6 +71,7 @@ import com.simohypers.limusic.extension.getColorFromPalette
 import com.simohypers.limusic.extension.getScreenSizeInfo
 import com.simohypers.limusic.extension.rememberIsInPipMode
 import com.simohypers.limusic.ui.component.AddToPlaylistModalBottomSheet
+import com.simohypers.limusic.ui.component.AmbientArtworkBackdrop
 import com.simohypers.limusic.ui.component.BusyPill
 import com.simohypers.limusic.ui.component.FullscreenLyricsSheet
 import com.simohypers.limusic.ui.component.InfoPlayerBottomSheet
@@ -79,8 +80,6 @@ import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.utils.toSongEntity
 import com.simohypers.limusic.ui.component.NowPlayingBottomSheet
 import com.simohypers.limusic.ui.component.QueueBottomSheet
-import com.simohypers.limusic.ui.component.ThumbnailFrostedBackdrop
-import com.simohypers.limusic.ui.component.isLimusicDarkTheme
 import com.simohypers.limusic.ui.component.QueuePosition
 import com.simohypers.limusic.ui.component.removeFromQueueIfStillThere
 import com.simohypers.limusic.ui.icon.KeyboardArrowDown
@@ -217,8 +216,8 @@ fun NowPlayingScreen(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
+        val ambientLighting by sharedViewModel.ambientLighting.collectAsStateWithLifecycle()
         val nowPlaying by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
-        val isDark = isLimusicDarkTheme()
         Box(
             Modifier
                 .fillMaxSize()
@@ -227,13 +226,15 @@ fun NowPlayingScreen(
                 .graphicsLayer { translationY = entrance.value * size.height }
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            ThumbnailFrostedBackdrop(
-                thumbnailUrl = nowPlaying?.songEntity?.thumbnails,
-                modifier = Modifier.fillMaxSize(),
-                isDark = isDark,
-                blurDp = 64,
-                scrimAlpha = if (isDark) 0.56f else 0.72f,
-            )
+            if (ambientLighting) {
+                val ambientUrl = nowPlaying?.songEntity?.thumbnails
+                    ?: nowPlaying?.mediaItem?.metadata?.artworkUri
+                AmbientArtworkBackdrop(
+                    thumbnailUrl = ambientUrl,
+                    modifier = Modifier.fillMaxSize(),
+                    blurDp = 80,
+                )
+            }
             NowPlayingScreenContent(
                 sharedViewModel = sharedViewModel,
                 navController = navController,

@@ -38,7 +38,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
@@ -271,12 +270,11 @@ fun LimusicMiniPlayer(
         }
     }
 
-    val isDark = isLimusicDarkTheme()
-    val glassShape = rounded(20.dp)
-    Box(
+    Column(
         modifier
             .fillMaxWidth()
-            .layeredGlass(shape = glassShape, strong = true, isDark = isDark)
+            .clip(rounded(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onOpen)
             .pointerInput(Unit) {
                 var dragged = 0f
@@ -290,14 +288,6 @@ fun LimusicMiniPlayer(
                 )
             },
     ) {
-        ThumbnailFrostedBackdrop(
-            thumbnailUrl = song?.thumbnails,
-            modifier = Modifier.matchParentSize(),
-            isDark = isDark,
-            blurDp = 42,
-            scrimAlpha = if (isDark) 0.56f else 0.70f,
-        )
-        Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -340,16 +330,16 @@ fun LimusicMiniPlayer(
             }
             Box(
                 Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
-                    .background(LimusicGlassTokens.accentGradient(isDark))
+                    .background(MaterialTheme.colorScheme.primary)
                     .clickable { sharedViewModel.onUIEvent(UIEvent.PlayPause) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = if (control.isPlaying) LimusicIcons.Pause else LimusicIcons.PlayArrow,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -361,20 +351,19 @@ fun LimusicMiniPlayer(
                 )
             }
         }
-        // Thin glowing gradient progress line along the bottom edge.
+        // Thin progress line along the bottom edge, as on the desktop player bar.
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(3.dp)
+                .height(2.dp)
                 .background(onBackground.copy(alpha = 0.12f)),
         ) {
             Box(
                 Modifier
                     .fillMaxWidth(progress.coerceIn(0f, 1f))
                     .fillMaxHeight()
-                    .background(LimusicGlassTokens.accentGradient(isDark)),
+                    .background(MaterialTheme.colorScheme.primary),
             )
-        }
         }
     }
 }
