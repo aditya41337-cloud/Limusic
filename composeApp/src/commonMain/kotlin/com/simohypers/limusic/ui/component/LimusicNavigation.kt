@@ -10,7 +10,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -77,41 +91,86 @@ fun LimusicNavigationBar(
     onReselect: (KClass<*>) -> Unit = {},
 ) {
     val (currentTab, onTabClick) = rememberTabClicks(navController, tabs, onReselect)
-    Column(modifier) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        NavigationBar(
-            // NavigationBar pads itself by the system inset, so its height has to include it.
-            modifier =
-                if (compact) {
-                    Modifier.height(CompactBarHeight + NavigationBarDefaults.windowInsets.asPaddingValues().calculateBottomPadding())
-                } else {
-                    Modifier
-                },
-            containerColor = MaterialTheme.colorScheme.background,
-            tonalElevation = 0.dp,
+    val isDark = isLimusicDarkTheme()
+    val barShape = RoundedCornerShape(28.dp)
+    val barHeight = if (compact) CompactBarHeight else 68.dp
+    val accent = LimusicGlassTokens.accentPrimary(isDark)
+
+    Box(
+        modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxWidth()
+                .height(barHeight)
+                .layeredGlass(shape = barShape, strong = true, isDark = isDark)
+                .padding(horizontal = 6.dp, vertical = 6.dp),
         ) {
-            tabs.forEachIndexed { index, tab ->
-                val selected = index == currentTab
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onTabClick(index) },
-                    // Without its label the icon names the tab, for screen readers.
-                    icon = { Icon(tab.icon, contentDescription = if (compact) stringResource(tab.title) else null) },
-                    label =
-                        if (compact) {
-                            null
-                        } else {
-                            { Text(stringResource(tab.title), style = typo().bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        },
-                    colors =
-                        NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
+            val count = tabs.size.coerceAtLeast(1)
+            val slotWidth = maxWidth / count
+            if (currentTab in tabs.indices) {
+                val indicatorOffset by animateDpAsState(
+                    targetValue = slotWidth * currentTab,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+                    label = "limusic_nav_gliding_pill",
                 )
+                Box(
+                    Modifier
+                        .offset(x = indicatorOffset)
+                        .width(slotWidth)
+                        .fillMaxHeight()
+                        .padding(horizontal = 2.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(accent.copy(alpha = if (isDark) 0.22f else 0.16f)),
+                ) {
+                    Box(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .width(24.dp)
+                            .height(2.5.dp)
+                            .clip(CircleShape)
+                            .background(LimusicGlassTokens.accentGradient(isDark)),
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth().fillMaxHeight()) {
+                tabs.forEachIndexed { index, tab ->
+                    val selected = index == currentTab
+                    val tint = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(22.dp))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) { onTabClick(index) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = if (compact) stringResource(tab.title) else null,
+                            tint = tint,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        if (!compact) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(tab.title),
+                                style = typo().bodySmall,
+                                color = tint,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

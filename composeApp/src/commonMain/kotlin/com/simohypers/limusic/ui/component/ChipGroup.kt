@@ -26,6 +26,9 @@ fun Chip(
     icon: ImageVector? = null,
     onClick: () -> Unit,
 ) {
+    val isDark = isLimusicDarkTheme()
+    val accent = LimusicGlassTokens.accentPrimary(isDark)
+    val glassFill = if (isDark) LimusicGlassTokens.DarkGlass else LimusicGlassTokens.LightGlass
     InfiniteBorderAnimationView(
         isAnimated = isAnimated && isSelected,
         brush = Brush.sweepGradient(listOf(Color.Gray, Color.White)),
@@ -44,20 +47,12 @@ fun Chip(
                 elevation = FilterChipDefaults.elevatedFilterChipElevation(elevation = 0.dp),
                 colors =
                     FilterChipDefaults.elevatedFilterChipColors(
-                        // Unselected chips have no fill at all. They mostly sit over artwork (Home)
-                        // where a solid pill reads as a slab punched over the image; the outline
-                        // below is what carries the shape now. The selected chip deliberately stays
-                        // opaque — that contrast IS the selection, and it is the only one that has
-                        // to be found at a glance.
-                        containerColor = Color.Transparent,
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        containerColor = glassFill,
+                        selectedContainerColor = accent,
                         labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        // `primary` is a pale #B2C5FF on the dark theme, so the label has to be its
-                        // matching `on` token — a hand-picked white would read on one theme and
-                        // vanish on the other.
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedLabelColor = if (isDark) Color(0xFF0D1017) else Color.White,
                         iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedLeadingIconColor = if (isDark) Color(0xFF0D1017) else Color.White,
                     ),
                 onClick = { onClick.invoke() },
                 label = {
@@ -69,8 +64,7 @@ fun Chip(
                         enabled = true,
                         selected = isSelected,
                         selectedBorderColor = Color.Transparent,
-                        // outlineVariant, per M3's Aug 2024 chip update: a softer stroke than outline.
-                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                        borderColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.85f),
                     ),
                 // No check icon. A solid `primary` fill against a fully transparent unselected chip
                 // is already the strongest contrast available, so a second signal adds nothing — and

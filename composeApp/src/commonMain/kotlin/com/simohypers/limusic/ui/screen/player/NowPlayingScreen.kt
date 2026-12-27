@@ -79,6 +79,8 @@ import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.utils.toSongEntity
 import com.simohypers.limusic.ui.component.NowPlayingBottomSheet
 import com.simohypers.limusic.ui.component.QueueBottomSheet
+import com.simohypers.limusic.ui.component.ThumbnailFrostedBackdrop
+import com.simohypers.limusic.ui.component.isLimusicDarkTheme
 import com.simohypers.limusic.ui.component.QueuePosition
 import com.simohypers.limusic.ui.component.removeFromQueueIfStillThere
 import com.simohypers.limusic.ui.icon.KeyboardArrowDown
@@ -215,6 +217,8 @@ fun NowPlayingScreen(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
+        val nowPlaying by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
+        val isDark = isLimusicDarkTheme()
         Box(
             Modifier
                 .fillMaxSize()
@@ -223,6 +227,13 @@ fun NowPlayingScreen(
                 .graphicsLayer { translationY = entrance.value * size.height }
                 .background(MaterialTheme.colorScheme.background),
         ) {
+            ThumbnailFrostedBackdrop(
+                thumbnailUrl = nowPlaying?.songEntity?.thumbnails,
+                modifier = Modifier.fillMaxSize(),
+                isDark = isDark,
+                blurDp = 64,
+                scrimAlpha = if (isDark) 0.56f else 0.72f,
+            )
             NowPlayingScreenContent(
                 sharedViewModel = sharedViewModel,
                 navController = navController,
